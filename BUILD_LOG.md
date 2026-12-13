@@ -10,3 +10,10 @@ Entries must reflect work actually completed. Update the hours field with the re
 **Tomorrow:** Implement the typed workload and price types, then build the deterministic cost engine in the required sequence. Add tests for baseline costs, model downgrade, cache, batch, routing, and no double-counting.
 
 > Git note: create a real commit locally after reviewing this scaffold. The generated archive cannot create a commit in your GitHub repository or truthfully record your Git identity. Keep commits on at least five distinct calendar days as required by the assignment.
+
+## Day 2 — 2026-12-13
+**Hours worked:** [record actual hours]
+**Shipped today:** Added typed workload and model-price contracts in `src/domain/types.ts`; added the provider model catalog and task-tier eligibility rules in `src/domain/modelCatalog.ts`; implemented the sequential deterministic cost engine in `src/domain/costEngine.ts`; added 11 Vitest cases in `src/domain/costEngine.test.ts`; documented test coverage and calculation assumptions in `TESTS.md`.
+**Learned:** Optimization levers must be calculated against the remaining cost after the previous stage. Caching applies only to repeated input prefixes, batch only to non-urgent traffic, and Groq's batch policy does not stack with caching. Routing is limited to the assignment's must-stay-frontier case.
+**Stuck on:** Provider caching policies include write charges, cache windows, and storage fees that are not fully represented in the initial price snapshot. The engine makes explicit estimates and lists those limitations instead of implying invoice-level precision.
+**Tomorrow:** Build the serverless natural-language workload extractor with schema validation, request limits, and the $4.50 daily spend kill switch.

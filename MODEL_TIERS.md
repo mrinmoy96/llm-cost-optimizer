@@ -57,3 +57,18 @@ A benchmark is evidence for a particular capability, not a universal model-quali
 ## Explicit limitations
 
 The assignment asks for three functional tiers across providers. The current DeepSeek public API catalog does not provide three distinct, active, separately priced model tiers in the sources checked on 2026-12-12. We document that gap rather than inventing model IDs or duplicating one model under multiple tier labels. Groq is included as the hosted open-weight provider, satisfying the separate open-weight-provider requirement.
+
+## Engine eligibility mapping (Day 2 implementation)
+
+The initial deterministic engine uses the following minimum tiers as a transparent heuristic, not a benchmark-certified guarantee:
+
+| Task | `cheapest-that-works` minimum | `good-enough` minimum |
+|---|---|---|
+| Classification / extraction | Small | Small |
+| Summarisation | Small | Mid |
+| Conversational chat | Small | Mid |
+| RAG / Q&A | Mid | Mid |
+| Code generation | Mid | Mid |
+| Agentic / multi-step | Frontier | Frontier |
+
+`must-stay-frontier` restricts model switching to frontier-tier candidates. In that case only, the engine may estimate a 60% simple-request route to a small model while retaining 40% on the frontier model. These tier thresholds are product assumptions to validate against representative task datasets; they are not claims that all models in a tier are interchangeable.

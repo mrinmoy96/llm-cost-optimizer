@@ -52,4 +52,12 @@ See [PRICING_SOURCES.md](./PRICING_SOURCES.md) and [MODEL_TIERS.md](./MODEL_TIER
 ## Screenshots and demo
 
 To be added after the UI and deployed app are complete.
-# llm-cost-optimizer
+
+## Day 2 — Cost engine
+
+The deterministic calculation engine is in `src/domain/`. It applies baseline spend, model selection, repeated-prefix caching, non-urgent batch processing, eligible frontier routing, and the Meterline 20% committed-capacity assumption in that order. See `TESTS.md` for automated test coverage and assumptions.
+
+```bash
+npm test
+npm run typecheck
+```

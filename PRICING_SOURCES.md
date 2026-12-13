@@ -66,3 +66,11 @@ This is a snapshot for the assignment, not a guarantee of the price on a custome
 2. Groq provides priced open-weight candidates including GPT-OSS 20B/120B and Qwen 3.8 27B. Some Llama endpoints may be enterprise/contact-sales only or deprecated. Do not use a deprecated Llama model as a current priced option.
 3. A model price is not a quality score. Model-tier placement is a provisional product hypothesis and must be validated by task-specific benchmarks and, ideally, customer evaluation.
 4. The cost engine should store source URL, checked date, currency, per-million rates, context band, cache support, batch support, and model status alongside each model record.
+
+## Day 2 engine mapping notes
+
+- The TypeScript catalog in `src/domain/modelCatalog.ts` mirrors the model rows above. DeepSeek uses the peak rates ($0.30 input / $1.20 output / $0.006 cached input per MTok) so the baseline is not accidentally priced using an off-peak schedule; the UI should disclose this assumption.
+- Claude Haiku 5.5 is not assigned a cached-input rate in code because the source snapshot does not provide a confirmed numeric cache rate for that row. The engine therefore does not claim cache savings for it.
+- Anthropic's cache write multiplier is modeled at 1.25x (the documented 5-minute write case). A production implementation should let users select cache duration and should model 1-hour writes separately.
+- The initial Gemini cached-input rate is used as a token-rate estimate, but the separate cache-storage fee is not included in this Day 2 engine. This limitation is disclosed in `TESTS.md`.
+- The catalog's model IDs and prices are a dated assignment snapshot, not a live price feed. Always re-verify model availability, prompt-length bands, service tier, and regional rates before presenting a production quote.
