@@ -8,7 +8,7 @@ A public-facing tool that helps engineering teams understand their LLM API spend
 - [x] Day 1: CI workflow for lint, type-check, tests, and production build
 - [x] Day 1: Pricing source catalog and model-tier rationale
 - [ ] Day 2: Deterministic cost engine and calculation tests
-- [ ] Day 3: Serverless natural-language intake and cost controls
+- [x] Day 3: Serverless natural-language intake and cost controls (implementation added; configure secrets and verify deployment)
 - [ ] Day 4: Workload form and results dashboard
 - [ ] Day 5: PostgreSQL persistence, email, and shareable report
 - [ ] Day 6: Deployment, documentation, and demo
@@ -61,3 +61,27 @@ The deterministic calculation engine is in `src/domain/`. It applies baseline sp
 npm test
 npm run typecheck
 ```
+
+
+## Day 3 — AI workload extraction
+
+The Day 3 backend is integrated without changing the Day 2 deterministic cost engine.
+
+- `POST /api/extract-workload` accepts a natural-language description (12–1,500 chars).
+- Groq `openai/gpt-oss-20b` extracts structured workload fields using a strict JSON schema.
+- Zod validates both the request and model output. Unknown/missing values remain `null`.
+- Upstash Redis provides a rolling 10-requests/IP/hour limit and rolling 24-hour spend reservations.
+- The server pauses AI extraction at the $4.50 rolling spend cap. Manual entry is independent and remains available.
+- `src/services/extractWorkload.ts` is the browser-side adapter. It calls only the server endpoint.
+
+### Day 3 setup
+
+1. Copy `.env.example` to `.env`.
+2. Create a Groq API key at https://console.groq.com/keys and set `GROQ_API_KEY`.
+3. Create an Upstash Redis REST database and set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+4. Run `npm install`, then `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`.
+5. Deploy to Vercel to use the root `api/` serverless function. For local API testing, run with Vercel CLI (`vercel dev`) rather than Vite alone.
+
+**Security:** `.env` is ignored by Git. Never add `VITE_GROQ_API_KEY`; browser variables are public. Do not send API keys in chat or commit them.
+
+**Free-tier note:** Groq free usage is not billed, so the default spend rates are zero. The $4.50 rolling guard is implemented, but actual tracked spend will remain zero on a zero-priced tier. Free-tier request quotas remain provider-controlled.

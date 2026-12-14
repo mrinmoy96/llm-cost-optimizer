@@ -17,3 +17,11 @@ Entries must reflect work actually completed. Update the hours field with the re
 **Learned:** Optimization levers must be calculated against the remaining cost after the previous stage. Caching applies only to repeated input prefixes, batch only to non-urgent traffic, and Groq's batch policy does not stack with caching. Routing is limited to the assignment's must-stay-frontier case.
 **Stuck on:** Provider caching policies include write charges, cache windows, and storage fees that are not fully represented in the initial price snapshot. The engine makes explicit estimates and lists those limitations instead of implying invoice-level precision.
 **Tomorrow:** Build the serverless natural-language workload extractor with schema validation, request limits, and the $4.50 daily spend kill switch.
+
+## Day 3 — AI extraction and backend security
+**Hours worked:** [record actual hours; do not backfill]
+**Shipped today:** Added a Groq-backed natural-language extraction endpoint, strict structured output schema, Zod validation, a browser API adapter, Redis-backed rolling IP rate limiting, and rolling 24-hour AI spend reservation/settlement. Added Day 3 environment documentation and architecture notes. The Day 2 cost engine remains unchanged.
+**Learned:** An LLM should extract user-provided workload facts only; deterministic TypeScript remains the source of truth for costs. Serverless security controls need shared storage because instances do not share process memory.
+**Stuck on:** Live provider and Redis integration cannot be verified until account credentials are configured. Groq's free tier is not billed, so the default spend rates are zero; the spend guard's monetary cap is meaningful when real paid rates are configured.
+**Tomorrow:** Connect the extraction adapter to the React workload form, allow users to review/edit extracted fields, and build the optimization results dashboard.
+
