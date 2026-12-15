@@ -9,7 +9,7 @@ A public-facing tool that helps engineering teams understand their LLM API spend
 - [x] Day 1: Pricing source catalog and model-tier rationale
 - [ ] Day 2: Deterministic cost engine and calculation tests
 - [x] Day 3: Serverless natural-language intake and cost controls (implementation added; configure secrets and verify deployment)
-- [ ] Day 4: Workload form and results dashboard
+- [x] Day 4: Workload form and results dashboard (implementation added; verify locally)
 - [ ] Day 5: PostgreSQL persistence, email, and shareable report
 - [ ] Day 6: Deployment, documentation, and demo
 
@@ -85,3 +85,28 @@ The Day 3 backend is integrated without changing the Day 2 deterministic cost en
 **Security:** `.env` is ignored by Git. Never add `VITE_GROQ_API_KEY`; browser variables are public. Do not send API keys in chat or commit them.
 
 **Free-tier note:** Groq free usage is not billed, so the default spend rates are zero. The $4.50 rolling guard is implemented, but actual tracked spend will remain zero on a zero-priced tier. Free-tier request quotas remain provider-controlled.
+
+
+## Day 4 — Frontend integration and optimization dashboard
+
+Day 4 connects the React application to the existing Day 2 deterministic cost engine and Day 3 extraction endpoint.
+
+- Add, edit, and remove multiple workloads; manual entry does not depend on AI availability.
+- Send natural-language descriptions to `POST /api/extract-workload` through the browser-safe service adapter. No provider key is exposed to the frontend.
+- Extracted values are inserted into an editable workload. Missing values receive clearly disclosed starter values and must be reviewed before relying on the estimate.
+- Display baseline spend, optimized spend, monthly/yearly savings, workload recommendations, sequential savings attribution, and warnings.
+- Persist the current workload draft in browser `localStorage`. This is local progress only, not a shared or server-side saved report.
+- Show an enterprise opportunity message above $1,000/month and a low-savings message below $50/month. Lead capture and report sharing are Day 5 scope.
+
+### Day 4 setup and checks
+
+```bash
+npm install
+npm run dev
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+The dashboard uses the price snapshot in `src/domain/modelCatalog.ts`. Re-check official pricing and quality evidence before presenting the estimate as a current quote. The chart is a visualization of the deterministic engine output; it does not make independent cost calculations.

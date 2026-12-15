@@ -36,3 +36,17 @@ Tests live in `src/domain/costEngine.test.ts` and run with Vitest.
 - Smart routing is applied only to `must-stay-frontier` workloads. The assignment's assumed split is 60% simpler requests to the small model and 40% retained on the selected frontier model. This is an estimate, not an automatic production routing policy.
 - Meterline committed capacity is modeled as a flat 20% discount on the remaining amount, as instructed by the assignment.
 - Taxes, currency conversion, minimum spend, rate limits, context-length bands, multimodal tokens, and negotiated enterprise contracts are out of scope for this first engine version.
+
+
+## Day 4 manual UI verification checklist
+
+- [ ] App loads at the Vite local URL without console errors.
+- [ ] Add a second workload, edit its fields, and remove it.
+- [ ] Refresh the page and confirm workloads remain in the same browser.
+- [ ] Enter a natural-language description and confirm AI extraction fills an editable workload when Vercel API credentials are configured.
+- [ ] Test the AI failure path and confirm manual entry still works.
+- [ ] Change token/request values and confirm the spend metrics and charts update.
+- [ ] Confirm model recommendations and warning text match the cost engine output.
+- [ ] Confirm enterprise messaging appears above $1,000 monthly savings and low-savings messaging below $50.
+- [ ] Check the layout at desktop and mobile widths.
+- [ ] Confirm no Groq or Redis secret appears in browser source or network requests.
