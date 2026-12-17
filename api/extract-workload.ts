@@ -50,7 +50,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     return res.status(200).json({
       data: result.data,
-      meta: { model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b', usage: result.usage, remainingHourlyRequests: rate.remaining, budgetLimitUsd: 4.5 },
+      meta: { model: result.model, usage: result.usage, remainingHourlyRequests: rate.remaining, budgetLimitUsd: 4.5 },
     });
   } catch (error) {
     if (reserved) await releaseAiBudget(reservationId).catch(() => undefined);

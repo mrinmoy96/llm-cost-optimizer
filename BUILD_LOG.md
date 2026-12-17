@@ -36,3 +36,24 @@ Entries must reflect work actually completed. Update the hours field with the re
 - Added Recharts for dashboard visualizations.
 - **Actual time spent:** record your real hours here after completing and verifying the work.
 - **Verification:** run the Day 4 commands in README.md and record the actual results; do not mark checks complete until they pass locally.
+\n\n## Day 5 — Database and sharing (implementation package)\n\n- Implemented: Supabase SQL migration for reports, workloads, report shares, leads, and email delivery logs.\n- Implemented: server-side report validation and recalculation, PostgreSQL persistence, hashed share tokens, sanitized public report HTML, OpenGraph PNG generation, Resend email endpoint, and consent-based lead capture.\n- Implemented: Day 4 dashboard actions for saving reports, creating/copying share links, emailing reports, and submitting an enterprise-review lead.\n- Security decisions: server-only database/email secrets; RLS with no browser grants; public-field allowlist; Redis-backed email/lead rate limits.\n- Pending user verification: apply the SQL migration, configure Supabase/Resend/Upstash values, run local API flows, confirm email delivery, inspect OG previews on social debuggers, and conduct three genuine customer interviews.\n- Actual time spent: [record actual time; do not backfill].\n- Test results: [record real command output after running locally].\n
+
+
+# Day 5 Build Log — Fill in after running the project
+
+Do not claim a live integration or completed customer interview until it has actually happened.
+
+- Date:
+- Actual time spent:
+- Supabase project created: yes / no
+- SQL migration applied: yes / no
+- Report save tested: pass / fail / not run
+- Public share tested: pass / fail / not run
+- Social preview inspected: pass / fail / not run
+- Resend email tested: pass / fail / not run
+- Lead capture tested: pass / fail / not run
+- Automated commands and exact results:
+- Issues found:
+- Fixes made:
+- Customer interviews actually completed:
+- What I learned:

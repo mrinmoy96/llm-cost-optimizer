@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import {
   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -8,6 +8,7 @@ import { calculateCostSummary } from './domain/costEngine';
 import { MODEL_CATALOG } from './domain/modelCatalog';
 import type { CostSummary, QualityRequirement, TaskType, WorkloadInput } from './domain/types';
 import { extractWorkloadFromDescription, type ExtractWorkloadResponse } from './services/extractWorkload';
+import { createReportShare, emailReport, saveReport, submitLead } from './services/reports';
 
 const STORAGE_KEY = 'tokenwise-day4-workloads-v1';
 const taskOptions: Array<{ value: TaskType; label: string }> = [
@@ -79,6 +80,24 @@ export default function App() {
   const [reviewNote, setReviewNote] = useState('');
   const [activeTab, setActiveTab] = useState<'workloads' | 'results'>('workloads');
   const [engineError, setEngineError] = useState('');
+  const [reportName, setReportName] = useState('TokenWise AI cost optimization report');
+  const [savedReport, setSavedReport] = useState<{ id: string; createdAt: string } | null>(null);
+  const [savingReport, setSavingReport] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState('');
+  const [shareUrl, setShareUrl] = useState('');
+  const [sharingReport, setSharingReport] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailFeedback, setEmailFeedback] = useState('');
+  const [leadOpen, setLeadOpen] = useState(false);
+  const [leadName, setLeadName] = useState('');
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadCompany, setLeadCompany] = useState('');
+  const [leadMessage, setLeadMessage] = useState('');
+  const [leadConsent, setLeadConsent] = useState(false);
+  const [submittingLead, setSubmittingLead] = useState(false);
+  const [leadFeedback, setLeadFeedback] = useState('');
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(workloads)); }, [workloads]);
 
@@ -86,13 +105,19 @@ export default function App() {
     try { return calculateCostSummary(workloads); } catch { return null; }
   }, [workloads]);
 
+  function invalidateSavedReport() {
+    setSavedReport(null); setShareUrl(''); setSaveFeedback(''); setShareFeedback(''); setEmailFeedback('');
+  }
   function updateWorkload(id: string, patch: Partial<WorkloadInput>) {
+    invalidateSavedReport();
     setWorkloads((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   }
   function addWorkload() {
+    invalidateSavedReport();
     setWorkloads((current) => [...current, createWorkload({ title: `AI workload ${current.length + 1}` })]);
   }
   function removeWorkload(id: string) {
+    invalidateSavedReport();
     setWorkloads((current) => current.length > 1 ? current.filter((item) => item.id !== id) : current);
   }
 
@@ -115,6 +140,7 @@ export default function App() {
         repeatedPrefixPercent: data.repeatedPromptPercentage ?? 0,
         nonUrgentPercent: data.nonUrgentPercentage ?? 0,
       });
+      invalidateSavedReport();
       setWorkloads((current) => [...current, newWorkload]);
       setExtractMeta(response.meta);
       setExtractionReview(data);
@@ -130,6 +156,57 @@ export default function App() {
   function runCalculation() {
     try { calculateCostSummary(workloads); setEngineError(''); setActiveTab('results'); }
     catch (error) { setEngineError(error instanceof Error ? error.message : 'Please review workload values.'); }
+  }
+
+  async function handleSaveReport() {
+    if (!summary) { setSaveFeedback('Fix workload values before saving the report.'); return; }
+    setSavingReport(true); setSaveFeedback(''); setShareFeedback(''); setEmailFeedback('');
+    try {
+      const response = await saveReport(reportName, workloads);
+      setSavedReport(response.report);
+      setSaveFeedback(`Saved successfully · ${new Date(response.report.createdAt).toLocaleString()}`);
+    } catch (error) {
+      setSaveFeedback(error instanceof Error ? error.message : 'Could not save this report.');
+    } finally { setSavingReport(false); }
+  }
+
+  async function handleCreateShare() {
+    if (!savedReport) return;
+    setSharingReport(true); setShareFeedback('');
+    try {
+      const response = await createReportShare(savedReport.id);
+      setShareUrl(response.shareUrl);
+      setShareFeedback('Public link created. Anyone with this link can view the sanitized report.');
+    } catch (error) { setShareFeedback(error instanceof Error ? error.message : 'Could not create a share link.'); }
+    finally { setSharingReport(false); }
+  }
+
+  async function handleCopyShare() {
+    if (!shareUrl) return;
+    try { await navigator.clipboard.writeText(shareUrl); setShareFeedback('Share link copied to clipboard.'); }
+    catch { setShareFeedback('Clipboard access was blocked. Select and copy the link manually.'); }
+  }
+
+  async function handleEmailReport() {
+    if (!savedReport) return;
+    setSendingEmail(true); setEmailFeedback('');
+    try {
+      const response = await emailReport(savedReport.id, recipientEmail);
+      setEmailFeedback(response.message);
+    } catch (error) { setEmailFeedback(error instanceof Error ? error.message : 'Could not send the report.'); }
+    finally { setSendingEmail(false); }
+  }
+
+  async function handleLeadSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!savedReport) { setLeadFeedback('Save your report before requesting an enterprise review.'); return; }
+    if (!leadConsent) { setLeadFeedback('Please confirm consent before submitting.'); return; }
+    setSubmittingLead(true); setLeadFeedback('');
+    try {
+      const response = await submitLead({ reportId: savedReport.id, name: leadName, email: leadEmail, companyName: leadCompany, message: leadMessage, consent: true });
+      setLeadFeedback(response.message); setLeadOpen(false);
+    } catch (error) { setLeadFeedback(error instanceof Error ? error.message : 'Could not submit your request.'); }
+    finally { setSubmittingLead(false); }
   }
 
   const chartData = summary ? [
@@ -171,7 +248,7 @@ export default function App() {
         <div className="tab-row"><button className={activeTab === 'workloads' ? 'tab active-tab' : 'tab'} onClick={() => setActiveTab('workloads')}>01 &nbsp; Workload setup</button><button className={activeTab === 'results' ? 'tab active-tab' : 'tab'} onClick={() => setActiveTab('results')}>02 &nbsp; Optimization report</button><span className="tab-spacer"/><span className="autosave">● Auto-saved in this browser</span></div>
 
         {activeTab === 'workloads' ? <>
-          <section className="panel ai-panel"><div className="panel-heading"><div><span className="step-tag">AI ASSISTED INTAKE</span><h3>Describe your AI workload</h3><p>Let the assistant structure your usage details. You stay in control of every value.</p></div><div className="ai-chip">✳ GROQ POWERED</div></div>
+          <section className="panel ai-panel"><div className="panel-heading"><div><span className="step-tag">AI ASSISTED INTAKE</span><h3>Describe your AI workload</h3><p>Let the assistant structure your usage details. You stay in control of every value.</p></div><div className="ai-chip">✳ AI POWERED</div></div>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1500} placeholder="Example: Our support chatbot uses GPT-4o. It handles around 500,000 requests each month, with about 1,200 input tokens and 350 output tokens per request. Around 30% of prompts share a common prefix, and 20% of requests can wait..." />
             <div className="ai-actions"><span>{description.length}/1,500 characters · AI extracts facts, not costs</span><button className="button button-ai" onClick={handleExtract} disabled={extracting}>{extracting ? 'Analyzing…' : '✳ Extract workload'}</button></div>
             {extractError && <p className="alert error">{extractError}</p>}{reviewNote && <p className="alert info">{reviewNote}</p>}{extractionReview && <div className="provenance-panel"><strong>Extraction provenance · review before calculating</strong><div className="provenance-grid">{Object.entries(extractionReview.fieldSources).map(([field, source]) => <span key={field}><b>{field.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}</b><i className={`source-${source}`}>{source}</i></span>)}</div></div>}{extractMeta && <p className="micro-note">Extracted with {extractMeta.model} · {extractMeta.usage.promptTokens + extractMeta.usage.completionTokens} tokens used · {extractMeta.remainingHourlyRequests} hourly requests remaining</p>}
@@ -185,8 +262,8 @@ export default function App() {
                 <Field label="Monthly requests"><input type="number" min="0" step="1" value={workload.monthlyRequests} onChange={(e) => updateWorkload(workload.id, { monthlyRequests: Number(e.target.value) })} /></Field>
                 <Field label="Average input tokens / request"><input type="number" min="0" step="1" value={workload.averageInputTokens} onChange={(e) => updateWorkload(workload.id, { averageInputTokens: Number(e.target.value) })} /></Field>
                 <Field label="Average output tokens / request"><input type="number" min="0" step="1" value={workload.averageOutputTokens} onChange={(e) => updateWorkload(workload.id, { averageOutputTokens: Number(e.target.value) })} /></Field>
-                <Field label="Task type"><select value={workload.taskType} onChange={(e) => updateWorkload(workload.id, { taskType: e.target.value as TaskType })}>{taskOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
-                <Field label="Quality requirement"><select value={workload.qualityRequirement} onChange={(e) => updateWorkload(workload.id, { qualityRequirement: e.target.value as QualityRequirement })}>{qualityOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                <Field label="Task type"><select value={workload.taskType} onChange={(event) => updateWorkload(workload.id, { taskType: event.target.value as TaskType })}>{taskOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                <Field label="Quality requirement"><select value={workload.qualityRequirement} onChange={(event) => updateWorkload(workload.id, { qualityRequirement: event.target.value as QualityRequirement })}>{qualityOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
                 <Field label={`Repeated prompt prefix · ${workload.repeatedPrefixPercent}%`} hint="Share of input tokens that repeat across requests."><input type="range" min="0" max="100" value={workload.repeatedPrefixPercent} onChange={(e) => updateWorkload(workload.id, { repeatedPrefixPercent: Number(e.target.value) })} /></Field>
                 <Field label={`Non-urgent traffic · ${workload.nonUrgentPercent}%`} hint="Requests that can wait up to 24 hours."><input type="range" min="0" max="100" value={workload.nonUrgentPercent} onChange={(e) => updateWorkload(workload.id, { nonUrgentPercent: Number(e.target.value) })} /></Field>
               </div>
@@ -208,7 +285,21 @@ export default function App() {
               ['05','Meterline advantage','Apply modeled 20% committed-capacity discount',summary.savingsByLever.meterline],
             ].map(([number, title, detail, amount]) => <div className="stage-row" key={String(number)}><span className="stage-number">{number}</span><div><b>{title}</b><small>{detail}</small></div><strong>{currency(Number(amount))}</strong></div>)}</div></section>
             {summary.workloads.some((item) => item.warnings.length) && <section className="panel warning-panel"><h4>Assumptions to review</h4>{summary.workloads.flatMap((item) => item.warnings.map((warning) => <p key={`${item.workloadId}-${warning}`}>• {item.title}: {warning}</p>))}</section>}
-            {highSavings ? <section className="cta-panel"><div><span className="step-tag">METERLINE ENTERPRISE</span><h3>There may be a meaningful opportunity here.</h3><p>Your modeled savings exceed $1,000/month. A deeper review can validate quality, traffic patterns, and implementation effort.</p></div><span className="enterprise-note">Enterprise lead capture is the next build milestone.</span></section> : lowSavings ? <section className="panel low-savings"><b>Small optimization opportunity detected</b><p>Current modeled savings are below $50/month. You may get more value by consolidating workloads or revisiting assumptions as usage grows.</p></section> : <section className="panel low-savings"><b>Worth validating with real traffic</b><p>Your estimate suggests potential savings. Validate model quality and provider pricing before changing production workloads.</p></section>}
+            {highSavings ? <section className="cta-panel"><div><span className="step-tag">METERLINE ENTERPRISE</span><h3>There may be a meaningful opportunity here.</h3><p>Your modeled savings exceed $1,000/month. A deeper review can validate quality, traffic patterns, and implementation effort.</p></div><div className="enterprise-action"><span className="enterprise-note">Save this report, then request a review from the Meterline team.</span><button className="button button-primary" onClick={() => setLeadOpen((open) => !open)}>{leadOpen ? 'Close request form' : 'Request enterprise review'} →</button></div></section> : lowSavings ? <section className="panel low-savings"><b>Small optimization opportunity detected</b><p>Current modeled savings are below $50/month. You may get more value by consolidating workloads or revisiting assumptions as usage grows.</p></section> : <section className="panel low-savings"><b>Worth validating with real traffic</b><p>Your estimate suggests potential savings. Validate model quality and provider pricing before changing production workloads.</p></section>}
+            <section className="panel persistence-panel">
+              <div className="chart-heading"><div><h4>Save and share this report</h4><p>Store a server-calculated snapshot, create a public link, or email the summary.</p></div><span className="saved-indicator">{savedReport ? '● SAVED' : '○ NOT SAVED'}</span></div>
+              <div className="report-save-row"><label className="field"><span className="field-label">Report name</span><input value={reportName} maxLength={120} onChange={(event) => { setReportName(event.target.value); invalidateSavedReport(); }} /></label><button className="button button-primary" onClick={handleSaveReport} disabled={savingReport || !reportName.trim()}>{savingReport ? 'Saving…' : savedReport ? 'Save new snapshot' : 'Save report'} →</button></div>
+              {saveFeedback && <p className="alert info">{saveFeedback}</p>}
+              {savedReport && <>
+                <div className="share-actions-grid">
+                  <div className="share-action-card"><b>Public share link</b><p>Public view excludes lead contact details and internal database IDs.</p><button className="button button-outline" onClick={handleCreateShare} disabled={sharingReport}>{sharingReport ? 'Creating…' : shareUrl ? 'Create another link' : 'Create share link'}</button>{shareUrl && <div className="share-link-row"><input readOnly value={shareUrl} aria-label="Public report URL"/><button className="button button-outline" onClick={handleCopyShare}>Copy</button></div>}{shareFeedback && <small className="micro-note">{shareFeedback}</small>}</div>
+                  <div className="share-action-card"><b>Email report</b><p>Send a summary of this saved report using Resend.</p><div className="email-row"><input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} placeholder="recipient@company.com"/><button className="button button-outline" onClick={handleEmailReport} disabled={sendingEmail || !recipientEmail.trim()}>{sendingEmail ? 'Sending…' : 'Send email'}</button></div>{emailFeedback && <small className="micro-note">{emailFeedback}</small>}</div>
+                </div>
+              </>}
+              {leadOpen && highSavings && <form className="lead-form" onSubmit={handleLeadSubmit}><div><b>Request an enterprise review</b><p>Share contact details so the Meterline team can follow up about this estimate.</p></div><div className="lead-fields"><label className="field"><span className="field-label">Your name</span><input required minLength={2} maxLength={100} value={leadName} onChange={(event) => setLeadName(event.target.value)} /></label><label className="field"><span className="field-label">Work email</span><input required type="email" value={leadEmail} onChange={(event) => setLeadEmail(event.target.value)} /></label><label className="field"><span className="field-label">Company</span><input required maxLength={120} value={leadCompany} onChange={(event) => setLeadCompany(event.target.value)} /></label></div><label className="field"><span className="field-label">Anything we should know? (optional)</span><textarea rows={3} maxLength={1000} value={leadMessage} onChange={(event) => setLeadMessage(event.target.value)} /></label><label className="consent-row"><input type="checkbox" checked={leadConsent} onChange={(event) => setLeadConsent(event.target.checked)} required/> I agree that Meterline may contact me about this request.</label><button className="button button-primary" type="submit" disabled={submittingLead || !savedReport}>{submittingLead ? 'Submitting…' : 'Submit request'} →</button></form>}
+              {leadFeedback && <p className="alert info">{leadFeedback}</p>}
+              {!savedReport && <p className="micro-note">Save the report first to enable public sharing, email delivery, and lead capture.</p>}
+            </section>
             <p className="disclaimer">Important: These are indicative estimates based on the catalog snapshot and assignment assumptions. They are not guaranteed savings or a live provider quote. Confirm current provider pricing, quality benchmarks, cache eligibility, and contract terms before acting.</p>
           </>}
         </>}

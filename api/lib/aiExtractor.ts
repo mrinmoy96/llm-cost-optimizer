@@ -1,7 +1,9 @@
 import { groqJsonSchema, workloadExtractionSchema, type WorkloadExtraction } from './validation.js';
 
+const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const DEFAULT_MODEL = 'openai/gpt-oss-20b';
+const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
 
 const SYSTEM_PROMPT = `You are TokenWise's workload data extraction assistant. Extract facts from the user's description; do not calculate costs, savings, or make model recommendations.
 
@@ -14,21 +16,29 @@ Rules:
 - Use provider values: openai, anthropic, google, mistral, deepseek, groq.
 - Use taskType values: support, coding, classification, extraction, summarization, reasoning, other.
 - Use qualityRequirement values: economy, balanced, must_stay_top_tier. If not stated, use null.
-- Percentages must be between 0 and 100. If not stated, use null.
+- Percentages must be between 0 and 100. If not stated, return null.
 - If essential information is missing, ask one concise clarificationQuestion. Do not fill missing information to avoid asking.
 - Return only the requested JSON object.`;
 
-export async function extractWorkload(description: string): Promise<{ data: WorkloadExtraction; usage: { promptTokens: number; completionTokens: number } }> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) throw new Error('AI_NOT_CONFIGURED');
+export async function extractWorkload(description: string): Promise<{ data: WorkloadExtraction; usage: { promptTokens: number; completionTokens: number }; model: string }> {
+  const openAiKey = process.env.OPENAI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
+  if (!openAiKey && !groqKey) throw new Error('AI_NOT_CONFIGURED');
 
-  const response = await fetch(GROQ_URL, {
+  const useOpenAi = Boolean(openAiKey);
+  const apiKey = useOpenAi ? openAiKey! : groqKey!;
+  const url = useOpenAi ? OPENAI_URL : GROQ_URL;
+  const model = useOpenAi
+    ? (process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL)
+    : (process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL);
+
+  const response = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.GROQ_MODEL || DEFAULT_MODEL,
+      model,
       temperature: 0,
-      max_tokens: 900,
+      max_tokens: Number(process.env.AI_MAX_OUTPUT_TOKENS || 900),
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: description },
@@ -65,5 +75,6 @@ export async function extractWorkload(description: string): Promise<{ data: Work
       promptTokens: payload.usage?.prompt_tokens ?? 0,
       completionTokens: payload.usage?.completion_tokens ?? 0,
     },
+    model,
   };
 }

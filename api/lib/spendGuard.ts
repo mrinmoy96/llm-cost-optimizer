@@ -50,7 +50,11 @@ return total
 `;
 
 function requestCostUsd(promptTokens: number, completionTokens: number): number {
-  // Groq free-plan usage is not billed. Configure rates if using a paid provider/tier.
+  if (process.env.OPENAI_API_KEY) {
+    const inputRate = Number(process.env.OPENAI_INPUT_USD_PER_MILLION || 0.15);
+    const outputRate = Number(process.env.OPENAI_OUTPUT_USD_PER_MILLION || 0.60);
+    return (promptTokens * inputRate + completionTokens * outputRate) / 1_000_000;
+  }
   const inputRate = Number(process.env.GROQ_INPUT_USD_PER_MILLION || 0);
   const outputRate = Number(process.env.GROQ_OUTPUT_USD_PER_MILLION || 0);
   return (promptTokens * inputRate + completionTokens * outputRate) / 1_000_000;

@@ -3,10 +3,12 @@ export interface ApiRequest {
   body?: unknown;
   headers: Record<string, string | string[] | undefined>;
   socket?: { remoteAddress?: string };
+  query?: Record<string, string | string[] | undefined>;
 }
 export interface ApiResponse {
   status(code: number): ApiResponse;
   json(payload: unknown): void;
+  send(body: string): void;
   setHeader(name: string, value: string): void;
 }
 
